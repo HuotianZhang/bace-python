@@ -101,6 +101,24 @@ test('the chain says which cell reads wrong; the rail never re-derives it', () =
   assert.match(cell(ok, 'led').sub, /POL INV ✓/);
 });
 
+test('the LED value is the driven level: offset in DC, high level in PULSE', () => {
+  // 2026-12-09: the 33220A gave 1.06 V DC and the rail read 1.400 V, the last
+  // pulse level still in `high_v`. `set_dc` writes `:VOLT:OFFS`.
+  const led = (fields) => cell(railModel(stateFrom({ instruments: { led: {
+    output: true, polarity: 'INV', high_v: 1.4, low_v: 0.4, offset_v: 1.06, ...fields } } })), 'led');
+
+  const dc = led({ mode: 'DC' });
+  assert.equal(dc.value, '1.060 V');
+  assert.doesNotMatch(dc.sub, /low/, 'DC does not drive the low level');
+
+  const pulse = led({ mode: 'PULSE' });
+  assert.equal(pulse.value, '1.400 V');
+  assert.match(pulse.sub, /low 0\.400 V/);
+
+  assert.equal(led({ mode: 'DC', offset_v: undefined }).value, 'on', 'no offset read back: no level');
+  assert.equal(led({ mode: 'DC', output: false }).value, 'off');
+});
+
 test('the Voc carries which measurement supplied it, and at what LED level', () => {
   const model = railModel(stateFrom(HELLO.data.bench));
   const voc = cell(model, 'voc');

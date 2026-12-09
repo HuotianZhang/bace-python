@@ -8,6 +8,7 @@
 import { h, fill, keyed } from './dom.js';
 import { icon } from './icons.js';
 import * as fmt from './format.js';
+import { driveLevel } from './fields.js';
 
 /** The relay diagram orders its three circuit nodes from left to right. */
 export const RELAY_NODES = ['2400', 'device', 'amp'];
@@ -214,18 +215,22 @@ function ledCell(led, chain, inferred) {
   const l = led || {};
   const polarity = chain.led_polarity;
   const on = l.output === true;
+  const dc = String(l.mode || '').toUpperCase() === 'DC';
   const level = chainLevel(chain, 'led') || (on ? null : l.output === false ? 'off' : null);
+  // DC drives `offset_v`; `high_v` keeps the last pulse level (1.4 V shown while
+  // the 33220A gave 1.06 V DC, 2026-12-09).
+  const drive = on ? driveLevel(l) : null;
   const parts = [];
   if (on && l.mode) parts.push(String(l.mode).toLowerCase());
   if (l.polarity) parts.push(`POL ${l.polarity}${polarity ? (polarity.level === 'ok' ? ' ✓' : ' ⚠') : ''}`);
   // The low level must stay below LED turn-on so the dark phase is dark
-  // (`docs/ui-rules.md` §10). Frequency belongs in the timing diagram; this cell has
-  // one line.
-  if (l.low_v !== null && l.low_v !== undefined) parts.push(`low ${fmt.volts(l.low_v, { decimals: 3, unit: false })} V`);
+  // (`docs/ui-rules.md` §10). DC has no dark phase and does not drive it.
+  // Frequency belongs in the timing diagram; this cell has one line.
+  if (!dc && l.low_v !== null && l.low_v !== undefined) parts.push(`low ${fmt.volts(l.low_v, { decimals: 3, unit: false })} V`);
   return {
     key: 'led', label: 'LED',
-    value: on && l.high_v !== null && l.high_v !== undefined
-      ? fmt.volts(l.high_v, { decimals: 3, unit: false }) + ' V'
+    value: drive !== null
+      ? fmt.volts(drive, { decimals: 3, unit: false }) + ' V'
       : on ? 'on' : l.output === false ? 'off' : fmt.ABSENT,
     sub: parts.join(' · ') || null,
     level, inferred, how: l.how,

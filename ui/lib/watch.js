@@ -7,12 +7,14 @@
 /**
  * These boundaries change the rail overlay: relay at node start, bias and LED at run
  * start, arming and polarity read-back, shutter phases, source-meter activity and
- * node unwind. The watch asks the service rather than inferring instrument values
- * locally.
+ * node unwind. `BenchAction` covers actions posted by any client (API, agent, another
+ * console); the service sends it after the action's read-back. The watch asks the
+ * service rather than inferring instrument values locally.
  */
 export const BENCH_MOVERS = new Set([
   'NodeStarted', 'NodeDone', 'RunStarted', 'RunFinished', 'RunAborted', 'RunFailed',
   'StepStarted', 'StepPhase', 'InstrumentState', 'JVStarted', 'JVFinished', 'DCMeasured',
+  'BenchAction',
 ]);
 
 /** At most one request per this many milliseconds, however many frames ask. */
