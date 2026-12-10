@@ -138,6 +138,15 @@ test('a frame that says nothing about the bench asks for nothing', () => {
   assert.ok(BENCH_MOVERS.has('StepPhase'), 'the shutter inside it does');
 });
 
+test('a bench action by any client asks for the bench', () => {
+  // 2026-12-09: `led-off` posted through the API at 03:17; a console open
+  // since before still showed the LED on at 04:58.
+  const h = watchHarness();
+  const action = { type: 'BenchAction', data: { name: 'led-off', args: {}, result: {}, by: 'hand' } };
+  assert.equal(h.watch.frame(action), true);
+  assert.equal(h.asked.length, 1);
+});
+
 test('a replayed frame asks like any other', () => {
   // It did not, once: `app.js` skipped the stream's `replay` frames, and after
   // a 1008 drop *every* frame to the end of a fast scan is at or below the new

@@ -708,6 +708,27 @@ def test_park_during_a_run_aborts_it_cancels_the_queue_and_parks(tmp_path):
         assert s.bench_snapshot()["state"] == "idle"
 
 
+def test_bench_action_event_follows_the_read_back(tmp_path):
+    # Consoles refetch `GET /bench` on `BenchAction`. Sent before the read-back,
+    # the refetch got the old cache: on 2026-12-09 a `led-off` posted through the
+    # API left another console showing the LED on.
+    from bace.experiment import events as E
+    with make_session(tmp_path) as s:
+        s.bench_action("set-led-pulse")
+        assert s.bench_snapshot()["instruments"]["led"]["output"] is True
+        seen = []
+        dispatch = s._dispatch
+
+        def spy(job, ev, **kw):
+            if isinstance(ev, E.BenchAction):
+                seen.append(s.bench_snapshot()["instruments"]["led"]["output"])
+            dispatch(job, ev, **kw)
+
+        s._dispatch = spy
+        s.bench_action("led-off")
+        assert seen == [False], "the cache already reads the LED off when the event goes out"
+
+
 # -- events, subscribers, the monitor ---------------------------------------------------
 def test_events_since_replays_and_subscribers_are_fed_or_dropped(tmp_path):
     with make_session(tmp_path) as s:

@@ -35,8 +35,9 @@ query semantics. Queued runs wait in FIFO order and can be cancelled.
 `Session.bench_read` and `Session.bench_action` are worker jobs. Active
 runs make them `Busy`, except park: it aborts the active run and cancels
 queued runs before parking. Safety must not wait for the queued runs.
-Every action is journaled as `BenchAction(by="hand")`, including refusal
-reasons, and followed by read-back of its resulting state. This module
+Every action is read back, then journaled as `BenchAction(by="hand")`,
+including refusal reasons; the event follows the read-back so a console
+that refetches `GET /bench` on it reads the new state. This module
 imports no FastAPI and touches instruments only through jobs.
 """
 from __future__ import annotations
@@ -1296,8 +1297,16 @@ class Session:
                 if before:
                     result = {**result, "before": before}
                 outcome["result"] = result
-                yield E.BenchAction(name=name, args=args, result=jsonable(result), by="hand")
-                snapshot = self._read_back()
+                action = E.BenchAction(name=name, args=args, result=jsonable(result), by="hand")
+                # Consoles refetch `GET /bench` on this event, so it goes out after
+                # the read-back has updated the cache. A failed read-back still
+                # journals the action.
+                try:
+                    snapshot = self._read_back()
+                except Exception:
+                    yield action
+                    raise
+                yield action
                 for verdict in self.bench.chain_verdicts(snapshot):
                     yield verdict
             return gen()

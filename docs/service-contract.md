@@ -505,9 +505,11 @@ always; `bias_arm` expected `EXT` when `external_trigger`;
 `info`, value shown, nothing expected).
 
 `POST /bench/actions/{name}` with an optional JSON body. Every action is a
-worker job, journaled as `BenchAction(name, args, result, by="hand")`, followed
-by a read-back. `result.before` carries the read-back's values of what the
-action changes (`{"led.polarity": "NORM"}`; for `park`, the bias, SMU, LED and shutter states), so
+worker job: the action, a read-back, then `BenchAction(name, args, result,
+by="hand")` in the journal and on the stream. The event follows the read-back,
+so a console that refetches `/bench` on it reads the new state.
+`result.before` carries the read-back's values of what the action changes
+(`{"led.polarity": "NORM"}`; for `park`, the bias, SMU, LED and shutter states), so
 the session log can say "33220A:OUTP:POL NORM → INV · by hand" from the
 journal alone. Waits by default and answers 202 `{"job", "name", "result",
 "read_at", "bench": …snapshot}`; `?wait=false` returns `{"job", "name"}`. 409
